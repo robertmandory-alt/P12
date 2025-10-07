@@ -65,6 +65,10 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
         count: 1
     }]);
     
+    // History for undo/redo
+    const [assignmentHistory, setAssignmentHistory] = useState<ShiftAssignment[][]>([]);
+    const [historyIndex, setHistoryIndex] = useState(-1);
+    
     const daysInMonth = getJalaliMonthDays(year, month);
     
     // Calculate personnel statistics for advanced filtering
@@ -229,9 +233,45 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
     };
     
     const updateShiftAssignment = (index: number, updates: Partial<ShiftAssignment>) => {
-        setShiftAssignments(prev => prev.map((assignment, i) => 
-            i === index ? { ...assignment, ...updates } : assignment
-        ));
+        setShiftAssignments(prev => {
+            const newAssignments = prev.map((assignment, i) => 
+                i === index ? { ...assignment, ...updates } : assignment
+            );
+            addToHistory(newAssignments);
+            return newAssignments;
+        });
+    };
+
+    const addToHistory = (assignments: ShiftAssignment[]) => {
+        const newHistory = assignmentHistory.slice(0, historyIndex + 1);
+        newHistory.push(JSON.parse(JSON.stringify(assignments)));
+        setAssignmentHistory(newHistory);
+        setHistoryIndex(newHistory.length - 1);
+    };
+
+    const handleUndo = () => {
+        if (historyIndex > 0) {
+            const prevIndex = historyIndex - 1;
+            setHistoryIndex(prevIndex);
+            setShiftAssignments(JSON.parse(JSON.stringify(assignmentHistory[prevIndex])));
+        }
+    };
+
+    const handleRedo = () => {
+        if (historyIndex < assignmentHistory.length - 1) {
+            const nextIndex = historyIndex + 1;
+            setHistoryIndex(nextIndex);
+            setShiftAssignments(JSON.parse(JSON.stringify(assignmentHistory[nextIndex])));
+        }
+    };
+
+    const handleClearAll = () => {
+        const clearedAssignments = shiftAssignments.map(assignment => ({
+            ...assignment,
+            days: []
+        }));
+        setShiftAssignments(clearedAssignments);
+        addToHistory(clearedAssignments);
     };
     
     const removeShiftAssignment = (index: number) => {
@@ -655,6 +695,30 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
                                     </button>
                                 </div>
                                 
+                                {/* Control Buttons */}
+                                <div className="flex gap-2 mb-3 border-b pb-2">
+                                    <button
+                                        onClick={handleClearAll}
+                                        className="text-xs bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600"
+                                    >
+                                        🗑️ پاک کردن همه
+                                    </button>
+                                    <button
+                                        onClick={handleUndo}
+                                        disabled={historyIndex <= 0}
+                                        className="text-xs bg-gray-500 text-white px-2 py-1 rounded hover:bg-gray-600 disabled:bg-gray-300"
+                                    >
+                                        ↩️ بازگشت
+                                    </button>
+                                    <button
+                                        onClick={handleRedo}
+                                        disabled={historyIndex >= assignmentHistory.length - 1}
+                                        className="text-xs bg-gray-500 text-white px-2 py-1 rounded hover:bg-gray-600 disabled:bg-gray-300"
+                                    >
+                                        ↪️ جلو
+                                    </button>
+                                </div>
+                                
                                 {daySelectionMode === 'grid' ? (
                                     <div>
                                         {/* Personnel Navigation for Individual Calendar View */}
@@ -682,7 +746,7 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
                                                             ← قبلی
                                                         </button>
                                                         <div className="text-sm font-medium text-center">
-                                                            {currentPersonnel.name}
+                                                            {currentPersonnel.first_name && currentPersonnel.last_name ? `${currentPersonnel.first_name} ${currentPersonnel.last_name}` : currentPersonnel.name}
                                                             <div className="text-xs text-gray-600">
                                                                 ({currentPersonnelIndex + 1} از {selectedPersonnel.length})
                                                             </div>
@@ -716,7 +780,18 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
                                                                     `}
                                                                     title={isOccupied ? 'این روز قبلاً شیفت دارد' : 'روز خالی'}
                                                                 >
-                                                                    {day}
+                                                                    <div className="text-center">
+                                                                        <div className="font-bold">{day}</div>
+                                                                        {isSelected && (() => {
+                                                                            const selectedShift = shifts.find(s => s.id === assignment.shiftId);
+                                                                            return selectedShift ? (
+                                                                                <div className="text-xs mt-0.5">
+                                                                                    <div className="font-semibold">{selectedShift.code}</div>
+                                                                                    <div className="text-xs opacity-90">{selectedShift.title}</div>
+                                                                                </div>
+                                                                            ) : null;
+                                                                        })()}
+                                                                    </div>
                                                                     {isOccupied && <div className="absolute top-0 right-0 w-1 h-1 bg-red-600 rounded-full"></div>}
                                                                     {isHoliday && <div className="absolute bottom-0 left-0 w-1 h-1 bg-orange-500 rounded-full"></div>}
                                                                 </button>
@@ -813,7 +888,7 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
                                                             
                                                             return (
                                                                 <div key={person.id} className="text-xs border-b pb-1 mb-1">
-                                                                    <div className="font-medium text-gray-700">{person.name}:</div>
+                                                                    <div className="font-medium text-gray-700">{person.first_name && person.last_name ? `${person.first_name} ${person.last_name}` : person.name}:</div>
                                                                     <div className="text-blue-600">
                                                                         روزهای خالی: {personalEmptyDays.length > 0 ? 
                                                                             personalEmptyDays.slice(0, 10).join(', ') + 
@@ -864,6 +939,77 @@ const EnhancedGroupAssignmentModal: React.FC<EnhancedGroupAssignmentModalProps> 
                             </div>
                         </div>
                     ))}
+                </div>
+                
+                {/* Global Summary */}
+                <div className="bg-blue-50 p-4 rounded-lg border border-blue-200 mb-4">
+                    <h4 className="text-sm font-bold text-blue-800 mb-3">خلاصه کل تخصیص</h4>
+                    {(() => {
+                        const finalSelection = selectionMode === 'manual' ? manualSelection : filteredPersonnel.map(p => p.id);
+                        const validAssignments = shiftAssignments.filter(a => a.shiftId && a.days.length > 0);
+                        
+                        if (finalSelection.length === 0 || validAssignments.length === 0) {
+                            return <div className="text-sm text-gray-600">هیچ تخصیص معتبری وجود ندارد</div>;
+                        }
+                        
+                        // Calculate totals
+                        let totalWorkHours = 0;
+                        let totalOvertimeHours = 0;
+                        const shiftTypeCounts: Record<string, number> = {};
+                        
+                        validAssignments.forEach(assignment => {
+                            const shift = shifts.find(s => s.id === assignment.shiftId);
+                            if (shift) {
+                                const totalDays = assignment.days.length * finalSelection.length * assignment.count;
+                                const totalHours = shift.equivalent_hours * totalDays;
+                                
+                                totalWorkHours += totalHours;
+                                
+                                if (shift.title.includes('اضافه')) {
+                                    totalOvertimeHours += totalHours;
+                                }
+                                
+                                const key = `${shift.title} (${shift.code})`;
+                                shiftTypeCounts[key] = (shiftTypeCounts[key] || 0) + totalDays;
+                            }
+                        });
+                        
+                        return (
+                            <div className="space-y-2">
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <div className="font-semibold text-gray-700">تعداد پرسنل:</div>
+                                        <div className="text-blue-700">{finalSelection.length} نفر</div>
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-gray-700">تعداد نوع شیفت:</div>
+                                        <div className="text-blue-700">{validAssignments.length} نوع</div>
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-gray-700">مجموع کارکرد:</div>
+                                        <div className="text-green-700 font-bold">{totalWorkHours} ساعت</div>
+                                    </div>
+                                    <div>
+                                        <div className="font-semibold text-gray-700">اضافه کار:</div>
+                                        <div className="text-orange-700 font-bold">{totalOvertimeHours} ساعت</div>
+                                    </div>
+                                </div>
+                                
+                                {/* Shift type breakdown */}
+                                <div className="mt-3">
+                                    <div className="font-semibold text-gray-700 text-sm mb-2">تفکیک انواع شیفت:</div>
+                                    <div className="grid grid-cols-1 gap-1 text-xs">
+                                        {Object.entries(shiftTypeCounts).map(([shiftName, count]) => (
+                                            <div key={shiftName} className="flex justify-between bg-white px-2 py-1 rounded">
+                                                <span>{shiftName}</span>
+                                                <span className="font-bold text-blue-600">{count} بار</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })()}
                 </div>
                 
                 {/* Action Buttons */}

@@ -31,6 +31,8 @@ const QuickShiftRegistration: React.FC<QuickShiftRegistrationProps> = ({
     const [selectedDays, setSelectedDays] = useState<number[]>([]);
     const [shiftType, setShiftType] = useState<string>('Work');
     const [searchTerm, setSearchTerm] = useState('');
+    const [missionCount, setMissionCount] = useState<number>(0);
+    const [mealCount, setMealCount] = useState<number>(0);
 
     const daysInMonth = getJalaliMonthDays(year, month);
     const filteredShifts = shifts.filter(s => s.type === shiftType);
@@ -134,10 +136,17 @@ const QuickShiftRegistration: React.FC<QuickShiftRegistrationProps> = ({
         // Show success message
         const selectedPerson = personnel.find(p => p.id === selectedPersonnel);
         const selectedShiftData = shifts.find(s => s.id === selectedShift);
+        const totalHours = selectedShiftData ? selectedShiftData.equivalent_hours * selectedDays.length : 0;
+        const totalMissions = missionCount * selectedDays.length;
+        const totalMeals = mealCount * selectedDays.length;
+        
         alert(`شیفت با موفقیت ثبت شد!\n` +
               `پرسنل: ${selectedPerson?.name || `${selectedPerson?.first_name} ${selectedPerson?.last_name}`}\n` +
               `شیفت: ${selectedShiftData?.title} (${selectedShiftData?.code})\n` +
-              `تعداد روز: ${selectedDays.length}`);
+              `تعداد روز: ${selectedDays.length}\n` +
+              `مجموع ساعات: ${totalHours} ساعت\n` +
+              (totalMissions > 0 ? `مجموع ماموریت: ${totalMissions}\n` : '') +
+              (totalMeals > 0 ? `مجموع وعده غذا: ${totalMeals}` : ''));
     };
 
     return (
@@ -220,6 +229,30 @@ const QuickShiftRegistration: React.FC<QuickShiftRegistrationProps> = ({
                             </option>
                         ))}
                     </select>
+                </div>
+
+                {/* Mission and Meal Count */}
+                <div className="grid grid-cols-2 gap-4">
+                    <div>
+                        <label className="block mb-2 text-sm font-medium text-gray-900">تعداد ماموریت</label>
+                        <input
+                            type="number"
+                            min="0"
+                            value={missionCount}
+                            onChange={(e) => setMissionCount(Number(e.target.value))}
+                            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
+                        />
+                    </div>
+                    <div>
+                        <label className="block mb-2 text-sm font-medium text-gray-900">تعداد وعده غذا</label>
+                        <input
+                            type="number"
+                            min="0"
+                            value={mealCount}
+                            onChange={(e) => setMealCount(Number(e.target.value))}
+                            className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5"
+                        />
+                    </div>
                 </div>
 
                 {/* Day Selection Controls */}
@@ -309,9 +342,13 @@ const QuickShiftRegistration: React.FC<QuickShiftRegistrationProps> = ({
                             const selectedShiftData = shifts.find(s => s.id === selectedShift);
                             if (selectedShiftData) {
                                 const totalHours = selectedShiftData.equivalent_hours * selectedDays.length;
+                                const totalMissions = missionCount * selectedDays.length;
+                                const totalMeals = mealCount * selectedDays.length;
                                 return (
                                     <div className="mt-1 text-green-600">
-                                        مجموع ساعات: {totalHours} ساعت
+                                        <div>مجموع ساعات: {totalHours} ساعت</div>
+                                        {totalMissions > 0 && <div>مجموع ماموریت: {totalMissions}</div>}
+                                        {totalMeals > 0 && <div>مجموع وعده غذا: {totalMeals}</div>}
                                     </div>
                                 );
                             }

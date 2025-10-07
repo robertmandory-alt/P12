@@ -37,7 +37,7 @@ interface ColumnVisibility {
 }
 
 const PerformanceMonitoringPage: React.FC = () => {
-    const { personnel, shifts, bases, loadPerformanceDataForMonth, savePerformanceDataForMonth } = useAuth();
+    const { user, personnel, shifts, bases, loadPerformanceDataForMonth, savePerformanceDataForMonth } = useAuth();
     
     // State management
     const [selectedPersonnel, setSelectedPersonnel] = useState<string[]>([]);
@@ -69,6 +69,8 @@ const PerformanceMonitoringPage: React.FC = () => {
     const [currentEditCell, setCurrentEditCell] = useState<{ personnelId: string; day: number } | null>(null);
     const [isGroupAssignModalOpen, setIsGroupAssignModalOpen] = useState(false);
     const [isQuickShiftModalOpen, setIsQuickShiftModalOpen] = useState(false);
+    const [isPersonnelQuickShiftModalOpen, setIsPersonnelQuickShiftModalOpen] = useState(false);
+    const [selectedPersonnelForQuickShift, setSelectedPersonnelForQuickShift] = useState<string>('');
     
     // Add to history when records change
     const addToHistory = useCallback((records: PerformanceRecord[]) => {
@@ -256,6 +258,11 @@ const PerformanceMonitoringPage: React.FC = () => {
         
         const personnelData = personnel.find(p => p.id === personnelId);
         alert(`شیفت‌های اضافه شده توسط ادمین برای ${personnelData?.name || 'پرسنل'} حذف شد.`);
+    };
+    
+    const handleQuickShiftForPersonnel = (personnelId: string) => {
+        setSelectedPersonnelForQuickShift(personnelId);
+        setIsPersonnelQuickShiftModalOpen(true);
     };
     
     const handleShiftUpdate = (personnelId: string, day: number, shiftId: string, baseId: string) => {
@@ -550,10 +557,10 @@ const PerformanceMonitoringPage: React.FC = () => {
                                                  {editMode === 'editing' ? (
                                                      <label className="flex items-center px-2">
                                                         <input type="checkbox" checked={selectedPersonnel.includes(p.id)} onChange={() => handleSelectPersonnel(p.id)} className="form-checkbox h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
-                                                        <span className="me-3 font-semibold text-gray-800">{`${p.first_name} ${p.last_name}` || p.name}</span>
+                                                        <span className="me-3 font-semibold text-gray-800">{p.first_name && p.last_name ? `${p.first_name} ${p.last_name}` : p.name}</span>
                                                     </label>
                                                  ) : (
-                                                     <span className="px-2 font-semibold text-gray-800">{`${p.first_name} ${p.last_name}` || p.name}</span>
+                                                     <span className="px-2 font-semibold text-gray-800">{p.first_name && p.last_name ? `${p.first_name} ${p.last_name}` : p.name}</span>
                                                  )}
                                             </td>
                                             {daysInMonth.map(day => {
@@ -600,6 +607,13 @@ const PerformanceMonitoringPage: React.FC = () => {
                                             {editMode === 'editing' && (
                                                 <td className="p-1 border-l">
                                                     <div className="flex flex-col gap-1">
+                                                        <button
+                                                            onClick={() => handleQuickShiftForPersonnel(p.id)}
+                                                            className="text-xs bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600"
+                                                            title="ثبت سریع شیفت"
+                                                        >
+                                                            🚀 ثبت سریع شیفت
+                                                        </button>
                                                         <button
                                                             onClick={() => handleDeletePersonnelRow(p.id)}
                                                             className="text-xs bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600"
@@ -740,6 +754,30 @@ const PerformanceMonitoringPage: React.FC = () => {
                         const newRecords = [...gridData.records, ...records];
                         setGridData({ ...gridData, records: newRecords });
                         addToHistory(newRecords);
+                    }}
+                />
+            )}
+
+            {isPersonnelQuickShiftModalOpen && selectedPersonnelForQuickShift && (
+                <QuickShiftRegistration
+                    isOpen={isPersonnelQuickShiftModalOpen}
+                    onClose={() => {
+                        setIsPersonnelQuickShiftModalOpen(false);
+                        setSelectedPersonnelForQuickShift('');
+                    }}
+                    personnel={personnel.filter(p => p.id === selectedPersonnelForQuickShift)}
+                    shifts={shifts}
+                    bases={bases}
+                    year={filters.year}
+                    month={filters.month}
+                    onSave={(records) => {
+                        if (!gridData) return;
+                        
+                        const newRecords = [...gridData.records, ...records];
+                        setGridData({ ...gridData, records: newRecords });
+                        addToHistory(newRecords);
+                        setIsPersonnelQuickShiftModalOpen(false);
+                        setSelectedPersonnelForQuickShift('');
                     }}
                 />
             )}
